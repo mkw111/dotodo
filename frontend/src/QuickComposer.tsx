@@ -71,9 +71,12 @@ export default function QuickComposer({
         setAddedCount((count) => count + 1);
         // Do not erase a new draft typed while the previous request was saving.
         if (latestText.current === submittedText && editor.current?.textContent === submittedText) {
+          editor.current.replaceChildren(document.createTextNode(""));
+          window.getSelection()?.collapse(editor.current, 0);
           setText("");
           setIgnored([]);
-          if (!sheetLists) { setDate(null); setPriority(null); }
+          setDate(null);
+          setPriority(null);
         }
       }
     } finally {
@@ -199,7 +202,7 @@ export default function QuickComposer({
               <Icon name="flag" size={15} />
               <select aria-label="빠른 추가 우선순위" value={priority ?? parsed.priority}
                 onChange={(event) => setPriority(Number(event.target.value) as Priority)}>
-                {priorityNames.map((name, level) => <option key={level} value={level}>{level ? `${level} · ${name}` : "우선순위"}</option>)}
+                {priorityNames.map((name, level) => <option key={level} value={level}>{level ? name : "우선"}</option>)}
               </select>
             </label>
             {saveButton}
@@ -207,10 +210,7 @@ export default function QuickComposer({
           <p className="quick-add-feedback" role="status">
             {addedCount ? `${addedCount}개 등록했어요. 다음 할 일을 입력하세요.` : "등록 후에도 계속 입력할 수 있어요."}
           </p>
-          <details className="sheet-presets">
-            <summary>빠른 날짜·반복</summary>
-            {presets}
-          </details>
+          {presets}
         </>
       ) : (
         <>

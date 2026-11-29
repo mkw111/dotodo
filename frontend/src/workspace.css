@@ -348,7 +348,23 @@ button, input, select, textarea { font-size: inherit; }
 .quick-add-feedback { font-size: 12px; line-height: 1.5; color: var(--muted); margin: 8px 0 0; }
 .sheet-priority-chip { min-width: 0; }
 .sheet-priority-chip select { min-width: 0; max-width: 80px; background: transparent; border: 0; color: inherit; font-size: 12px; }
-.sheet-quick-options { flex-wrap: wrap; }
+.sheet-quick-options { flex-wrap: nowrap; min-width: 0; }
+.sheet-quick-options > * { flex-shrink: 0; }
+.sheet-list-chip { flex: 0 1 82px; }
+.sheet-priority-chip { flex: 0 1 76px; }
+.sheet-priority-chip select { width: 100%; max-width: none; }
+.sheet-composer .quick-date-presets {
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  flex-wrap: nowrap;
+  margin-top: 8px;
+  padding: 8px 0 2px;
+  border-top: 1px solid var(--border);
+}
+.sheet-composer .quick-date-presets::-webkit-scrollbar { display: none; }
+.sheet-composer .quick-date-presets > button { flex: 0 0 auto; min-height: 32px; font-size: 12px; }
 @media (max-width: 640px) {
   .home-swipe .page-heading { margin-bottom: 12px; }
   .home-swipe .page-heading p { display: none; }
@@ -357,11 +373,15 @@ button, input, select, textarea { font-size: inherit; }
   .home-swipe .day-navigator-week button { gap: 3px; padding-block: 6px; }
   .home-swipe .day-summary { padding-bottom: 4px; }
   .home-swipe .task-group { margin-top: 8px; }
-  .sheet-chip { padding-inline: 8px; }
-  .sheet-details { padding-inline: 6px; }
+  .sheet-chip { padding-inline: 5px; gap: 2px; }
+  .sheet-details { padding-inline: 5px; }
   .sheet-details > span { display: none; }
-  .sheet-quick-options { gap: 6px; }
-  .sheet-list-chip select { max-width: 64px; }
-  .sheet-priority-chip select { max-width: 64px; }
+  .sheet-quick-options { gap: 4px; }
+  .sheet-list-chip { flex-basis: 64px; }
+  .sheet-list-chip select { max-width: 42px; font-size: 12px; }
+  .sheet-date-chip { font-size: 12px; }
+  .sheet-priority-chip { flex-basis: 64px; }
+  .sheet-priority-chip select { max-width: 44px; }
+  .sheet-composer .quick-submit { flex-basis: 34px; width: 34px; }
   .quick-add-feedback { font-size: 11px; }
 }
