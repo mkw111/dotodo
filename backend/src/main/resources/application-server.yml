@@ -3,3 +3,12 @@ spring:
     url: ${dotodo.db.url}
     username: ${dotodo.db.username}
     password: ${dotodo.db.password}
+dotodo:
+  auth:
+    cookie-path: /dotodo/
+    frontend-url: /dotodo/
+  kakao:
+    client-id: ${DOTODO_KAKAO_CLIENT_ID:}
+    client-secret: ${DOTODO_KAKAO_CLIENT_SECRET:}
+    redirect-uri: ${DOTODO_KAKAO_REDIRECT_URI:}
+    admin-key: ${DOTODO_KAKAO_ADMIN_KEY:}

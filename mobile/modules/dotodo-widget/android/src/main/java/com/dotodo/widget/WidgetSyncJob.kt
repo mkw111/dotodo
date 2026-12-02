@@ -18,7 +18,7 @@ class WidgetSyncJob : JobService() {
       var retry = false
       try {
         val original = WidgetStore.read(this)
-        if (!original.has("password")) return@execute
+        if (!original.has("token")) return@execute
         val sessionId = original.optString("sessionId")
         val pending = original.optJSONArray("pending") ?: JSONArray()
         var snapshot: org.json.JSONObject? = null
@@ -37,7 +37,7 @@ class WidgetSyncJob : JobService() {
         }
         if (snapshot == null && !cancelled.get()) snapshot = WidgetData.request(this)
         WidgetStore.update(this) { current ->
-          if (!cancelled.get() && current.optString("sessionId") == sessionId && current.has("password")) current.put("snapshot", snapshot)
+          if (!cancelled.get() && current.optString("sessionId") == sessionId && current.has("token")) current.put("snapshot", snapshot)
           retry = current.optJSONArray("pending")?.length()?.let { it > 0 } ?: false
         }
         getSharedPreferences("dotodo-widget", MODE_PRIVATE).edit().remove("status").apply()

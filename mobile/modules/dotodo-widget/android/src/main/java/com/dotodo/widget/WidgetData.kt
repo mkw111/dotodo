@@ -1,7 +1,6 @@
 package com.dotodo.widget
 
 import android.content.Context
-import android.util.Base64
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -53,8 +52,7 @@ object WidgetData {
       connection.readTimeout = 5000
       connection.instanceFollowRedirects = false
       connection.setRequestProperty("X-Dotodo-Widget", "1")
-      val credentials = session.getString("username") + ":" + session.getString("password")
-      connection.setRequestProperty("Authorization", "Basic " + Base64.encodeToString(credentials.toByteArray(Charsets.UTF_8), Base64.NO_WRAP))
+      connection.setRequestProperty("Authorization", "Bearer " + session.getString("token"))
       if (taskId != null) {
         connection.requestMethod = "POST"
         connection.setRequestProperty("Content-Type", "application/json")

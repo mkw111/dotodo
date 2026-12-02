@@ -2,17 +2,17 @@ import { Platform } from "react-native";
 import { requireOptionalNativeModule } from "expo-modules-core";
 
 type WidgetModule = {
-  setSession(url: string, username: string, password: string): Promise<void>;
+  setSession(url: string, username: string, token: string): Promise<void>;
   clearSession(): Promise<void>;
   updateSnapshot(snapshot: string): Promise<void>;
 };
 const widget = Platform.OS === "android"
   ? requireOptionalNativeModule<WidgetModule>("DotodoWidget") : null;
 let queue = Promise.resolve();
-export function updateWidgetSession(url: string, credentials?: { username: string; password: string }) {
+export function updateWidgetSession(url: string, credentials?: { username: string; token: string }) {
   queue = queue.catch(() => {}).then(async () => {
     if (!widget) return;
-    if (credentials) await widget.setSession(url, credentials.username, credentials.password);
+    if (credentials) await widget.setSession(url, credentials.username, credentials.token);
     else await widget.clearSession();
   });
   return queue;

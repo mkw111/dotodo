@@ -9,17 +9,18 @@ class DotodoWidgetModule : Module() {
   private fun context(): Context = requireNotNull(appContext.reactContext).applicationContext
   override fun definition() = ModuleDefinition {
     Name("DotodoWidget")
-    AsyncFunction("setSession") { url: String, username: String, password: String ->
+    AsyncFunction("setSession") { url: String, username: String, token: String ->
       require(url == "https://www.save-time.kro.kr/dotodo/")
       val context = context()
       WidgetStore.update(context) {
-        val sameAccount = it.optString("url") == url && it.optString("username") == username && it.optString("password") == password
+        val sameAccount = it.optString("url") == url && it.optString("username") == username && it.optString("token") == token
         if (!sameAccount) {
           it.remove("snapshot")
           it.remove("pending")
           it.put("sessionId", java.util.UUID.randomUUID().toString())
         }
-        it.put("url", url).put("username", username).put("password", password)
+        it.remove("password")
+        it.put("url", url).put("username", username).put("token", token)
       }
       TodayWidget.refresh(context)
     }

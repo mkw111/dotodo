@@ -2,10 +2,14 @@ node_modules/
 dist/
 dist-android/
 dist-ios/
+dist-local/
+dist-desktop/
+desktop/release/
 .gradle/
 build/
 .expo/
 .local/
+.backups/
 data/
 *.log
 .env

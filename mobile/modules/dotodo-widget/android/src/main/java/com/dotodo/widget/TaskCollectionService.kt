@@ -18,7 +18,7 @@ private class TaskFactory(private val context: Context, intent: Intent) : Remote
   override fun onCreate() = onDataSetChanged()
   override fun onDataSetChanged() {
     val session = try { WidgetStore.read(context) } catch (_: Exception) { JSONObject() }
-    snapshot = if (session.has("password")) session.optJSONObject("snapshot") else null
+    snapshot = if (session.has("token")) session.optJSONObject("snapshot") else null
     val category = context.getSharedPreferences("dotodo-widget", Context.MODE_PRIVATE).getString("category:$id", "all") ?: "all"
     tasks = WidgetData.tasks(snapshot, category).filter { !it.optBoolean("completed") }
       .sortedWith(compareBy<JSONObject> { val p = it.optInt("priority"); if (p == 0) 5 else p }

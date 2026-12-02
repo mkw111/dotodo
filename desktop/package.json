@@ -1,0 +1,33 @@
+{
+  "name": "dotodo-desktop",
+  "version": "0.3.0",
+  "private": true,
+  "description": "dotodo desktop app",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist:mac": "electron-builder --mac dmg --arm64",
+    "dist:win": "electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.dotodo.desktop",
+    "protocols": [{ "name": "dotodo 계정 로그인", "schemes": ["dotodo"] }],
+    "productName": "dotodo",
+    "directories": { "output": "release" },
+    "files": ["main.cjs", "preload.cjs", "package.json"],
+    "extraResources": [
+      { "from": "../frontend/dist-desktop", "to": "frontend", "filter": ["**/*"] },
+      { "from": "../frontend/dist-local", "to": "frontend-local", "filter": ["**/*"] }
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "identity": "-",
+      "hardenedRuntime": false
+    },
+    "win": { "target": "nsis" }
+  }
+}

@@ -13,6 +13,11 @@ services:
       SERVER_ADDRESS: 0.0.0.0
       SPRING_PROFILES_ACTIVE: server
       SPRING_CONFIG_IMPORT: configtree:/run/dotodo-db/
+      DOTODO_KAKAO_CLIENT_ID: ${DOTODO_KAKAO_CLIENT_ID:-}
+      DOTODO_KAKAO_CLIENT_SECRET: ${DOTODO_KAKAO_CLIENT_SECRET:-}
+      DOTODO_KAKAO_REDIRECT_URI: ${DOTODO_KAKAO_REDIRECT_URI:-}
+      DOTODO_KAKAO_ADMIN_KEY: ${DOTODO_KAKAO_ADMIN_KEY:-}
+      DOTODO_MIGRATION_LEGACY_OWNER: ${DOTODO_MIGRATION_LEGACY_OWNER:-}
     volumes:
       - type: bind
         source: ${DOTODO_CONFIG_DIR:?Server config directory required}/db/dotodo.db.url

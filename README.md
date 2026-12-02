@@ -22,11 +22,28 @@
 
 ```text
 frontend/   React 19 + TypeScript + Vite
-backend/    Spring Boot 3.4.5 + JPA + H2
+backend/    Spring Boot 3.4.5 + JPA + H2(개발) / MySQL(운영)
 mobile/     React Native + Expo SDK 54 + WebView
+desktop/    Electron 데스크톱 앱 (웹 화면 내장)
 ```
 
 `SaveMoney`의 모바일 WebView → React 웹 → Spring Boot 구성을 참고했습니다. 원본 프로젝트는 변경하지 않았습니다.
+
+## 데스크톱 앱
+
+Node.js 22.14+와 npm을 설치한 뒤 실행합니다.
+
+```sh
+npm --prefix frontend install
+npm --prefix desktop install
+npm run desktop
+```
+
+macOS Apple Silicon 설치 이미지(DMG)는 `npm run dist:mac`, Windows x64 설치 파일은 Windows에서 `npm run dist:win`으로 만듭니다. 결과물은 `desktop/release/`에 생성됩니다. macOS 빌드는 로컬 확인용 임시 서명이며 Apple 공증을 받지 않았습니다.
+
+앱을 열면 모바일 앱과 같은 서버(`https://www.save-time.kro.kr/dotodo/`)의 계정으로 로그인합니다. 회원가입과 로그인 유지 기능을 사용하며, 로그인 유지 토큰은 운영체제 보안 저장소로 암호화해 보관합니다. 서버 작업공간은 계정별로 분리해 DB에 저장합니다. 카카오 로그인은 Kakao Developers 앱 설정 후 활성화됩니다.
+
+로그인 화면의 **이 컴퓨터에 저장된 데이터 열기**를 선택하면 이전 데스크톱 로컬 데이터를 계속 사용할 수 있습니다. 로컬 데이터는 서버 데이터와 자동으로 합쳐지지 않습니다. 옮기려면 각 모드의 **설정 → 내 데이터 → 내보내기/가져오기**를 사용하세요. 데스크톱 알림은 앱이 열려 있을 때 동작합니다.
 
 ## 웹 실행
 
@@ -57,11 +74,9 @@ VITE_DATA_MODE=api
 VITE_API_BASE_URL=/api
 ```
 
-웹 개발 서버를 재시작하면 Vite가 `/api`를 `127.0.0.1:8080`으로 전달합니다. 서버 기본 주소는 localhost이며, 파일 DB는 `backend/data/`에 저장됩니다. API 모드는 예시 데이터 없이 시작하며 기존 서버 할 일은 첫 워크스페이스 생성 시 한 번 이관합니다. 데모 데이터는 서버로 자동 병합하지 않습니다. 필요하면 설정의 JSON 내보내기·가져오기를 사용하세요.
+웹 개발 서버를 재시작하면 Vite가 `/api`를 `127.0.0.1:8080`으로 전달합니다. 개발 서버 기본 주소는 localhost이며, 개발용 H2 파일 DB는 `backend/data/`에 저장됩니다. 운영 서버는 MySQL을 사용합니다. API 모드는 회원가입 후 계정별 빈 작업공간에서 시작합니다. 기존 공용 작업공간은 운영자가 소유 계정을 지정해 한 번 이관합니다. 브라우저 데모 데이터는 서버로 자동 병합되지 않으므로 설정의 JSON 내보내기·가져오기를 사용하세요.
 
-새 화면은 `GET/PUT /api/workspace`를 사용합니다. 서버가 반환한 `revision`을 PUT에 다시 보내야 하며 오래된 버전의 쓰기는 409입니다. 새로 불러오기로 최신 상태를 확인하세요. 기존 `/api/todos`는 이전 스타터 호환용이고 첫 이관 이후 새 워크스페이스와 양방향 동기화하지 않습니다.
-
-현재 API는 **인증 없는 개인용 개발 서버**입니다. 계정 로그인·사용자 격리·공개 서비스 배포는 별도 구현이 필요합니다.
+새 화면은 인증 후 `GET/PUT /api/workspace`를 사용합니다. 서버가 반환한 `revision`을 PUT에 다시 보내야 하며 오래된 버전의 쓰기는 409입니다. 새로 불러오기로 최신 상태를 확인하세요. 이전 `/api/todos`는 공개 API에서 제거했습니다.
 
 ## 모바일 실행
 

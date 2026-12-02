@@ -5,6 +5,10 @@
   "scripts": {
     "dev": "npm --prefix frontend run dev",
     "build": "npm --prefix frontend run build",
+    "desktop": "npm run build:desktop && npm --prefix desktop start",
+    "build:desktop": "npm --prefix frontend run build:desktop",
+    "dist:mac": "npm run build:desktop && npm --prefix desktop run dist:mac",
+    "dist:win": "npm run build:desktop && npm --prefix desktop run dist:win",
     "test": "npm --prefix frontend test",
     "backend": "cd backend && gradlew.bat bootRun",
     "mobile": "npm --prefix mobile start"

@@ -42,7 +42,8 @@ url="http://127.0.0.1:${DOTODO_PORT:-8088}"
 healthy() {
     for attempt in $(seq 1 30); do
         if curl --fail --silent --max-time 2 "$url/" >/dev/null &&
-           curl --fail --silent --max-time 2 "$url/api/workspace" >/dev/null; then
+           curl --fail --silent --max-time 2 "$url/api/health" >/dev/null &&
+           curl --fail --silent --max-time 2 "$url/api/auth/config" >/dev/null; then
             return 0
         fi
         sleep 2

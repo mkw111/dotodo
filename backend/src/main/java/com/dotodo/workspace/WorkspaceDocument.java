@@ -10,7 +10,7 @@ public class WorkspaceDocument {
     @Version private Long revision;
     @Lob @Column(nullable = false, length = Length.LONG32) private String content;
     protected WorkspaceDocument() {}
-    public WorkspaceDocument(String content) { this.id = "personal"; this.content = content; }
+    public WorkspaceDocument(String id, String content) { this.id = id; this.content = content; }
     public Long getRevision() { return revision; }
     public String getContent() { return content; }
     public void setContent(String content) { this.content = content; }

@@ -3,7 +3,7 @@ const { getDefaultConfig } = require("expo/metro-config");
 
 const config = getDefaultConfig(__dirname);
 
-if (process.env.DOTODO_EMBED_WEB !== undefined) {
+if (process.env.DOTODO_EMBED_WEB !== undefined || process.env.DOTODO_NO_WATCHMAN === "1") {
   config.resolver.useWatchman = false;
 }
 

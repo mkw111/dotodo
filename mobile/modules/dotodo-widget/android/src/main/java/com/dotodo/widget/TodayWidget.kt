@@ -63,7 +63,7 @@ class TodayWidget : AppWidgetProvider() {
       if (ids(context).isEmpty()) return
       try {
         if (taskId != null) WidgetStore.update(context) { session ->
-          if (session.has("password")) {
+          if (session.has("token")) {
             val pending = session.optJSONArray("pending") ?: org.json.JSONArray()
             if ((0 until pending.length()).none { pending.getString(it) == taskId }) pending.put(taskId)
             session.put("pending", pending)
@@ -92,13 +92,13 @@ class TodayWidget : AppWidgetProvider() {
         val date = WidgetData.today().substring(5).replace('-', '/')
         views.setTextViewText(R.id.widget_title, "오늘 · $date")
         val status = when {
-          !session.has("password") -> "앱에서 로그인해 주세요"
+          !session.has("token") -> "앱에서 로그인해 주세요"
           preferences.contains("status") -> preferences.getString("status", "")
           snapshot == null -> "불러오는 중…"
           else -> "$done/${tasks.size} 완료 · ${if (category == "all") "전체" else categoryName(snapshot, category)}"
         }
         views.setTextViewText(R.id.widget_status, status)
-        views.setTextViewText(R.id.widget_empty, if (session.has("password")) "오늘 할 일이 없어요" else "앱을 열어 로그인해 주세요")
+        views.setTextViewText(R.id.widget_empty, if (session.has("token")) "오늘 할 일이 없어요" else "앱을 열어 로그인해 주세요")
         views.setOnClickPendingIntent(R.id.widget_title, appIntent(context, "today", category))
         views.setOnClickPendingIntent(R.id.widget_empty, appIntent(context, "today"))
         views.setOnClickPendingIntent(R.id.widget_add, appIntent(context, "add", category))

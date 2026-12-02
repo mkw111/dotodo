@@ -4,6 +4,7 @@ import Modal from "./Modal";
 import { validateWorkspace } from "./model";
 import { localDate, palette, type Settings, type Workspace } from "./types";
 import { dataMode } from "./api";
+import { authApi, type Account } from "./auth";
 import type { Commit } from "./useWorkspace";
 
 export default function SettingsView({
@@ -11,11 +12,15 @@ export default function SettingsView({
   commit,
   busy,
   notify,
+  account,
+  onAccountChange,
 }: {
   state: Workspace;
   commit: Commit;
   busy: boolean;
   notify: (message: string) => void;
+  account: Account | null;
+  onAccountChange: (account: Account | null) => void;
 }) {
   const [draft, setDraft] = useState<Settings>(state.settings);
   const [imported, setImported] = useState<Workspace | null>(null);
@@ -26,8 +31,16 @@ export default function SettingsView({
       : Notification.permission
   );
   const app = Boolean(window.ReactNativeWebView);
+  const desktop = Boolean(window.dotodoDesktop);
+  const [profileUsername, setProfileUsername] = useState(account?.username || "");
+  const [profileName, setProfileName] = useState(account?.displayName || "");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [withdrawConfirmation, setWithdrawConfirmation] = useState("");
+  const [withdrawPassword, setWithdrawPassword] = useState("");
+  const [accountBusy, setAccountBusy] = useState(false);
+  const [accountError, setAccountError] = useState("");
   const [appPermission, setAppPermission] = useState("loading");
-  const [session, setSession] = useState<{ username: string; remembered: boolean } | null>(null);
   const [testingReminder, setTestingReminder] = useState(false);
   useEffect(() => {
     if (!window.ReactNativeWebView) return;
@@ -42,18 +55,11 @@ export default function SettingsView({
       setTestingReminder(false);
       notify(String((event as CustomEvent).detail));
     };
-    const onSession = (event: Event) => {
-      const detail = (event as CustomEvent).detail;
-      if (detail && typeof detail.username === "string") setSession(detail);
-    };
     const onSessionError = (event: Event) => notify(String((event as CustomEvent).detail));
     window.addEventListener("dotodo:reminder-test", onTest);
-    window.addEventListener("dotodo:session-status", onSession);
     window.addEventListener("dotodo:session-error", onSessionError);
-    window.ReactNativeWebView.postMessage(JSON.stringify({ type: "DOTODO_SESSION_STATUS" }));
     return () => {
       window.removeEventListener("dotodo:reminder-test", onTest);
-      window.removeEventListener("dotodo:session-status", onSession);
       window.removeEventListener("dotodo:session-error", onSessionError);
     };
   }, [notify]);
@@ -232,17 +238,75 @@ export default function SettingsView({
           </button>
         </div>
       </form>
-      {session && <div className="settings-card">
-        <h3>앱 로그인</h3>
+      {desktop && dataMode === "demo" && <div className="settings-card">
+        <h3>서버 연결</h3>
         <div className="setting-row">
-          <span>{session.username}<small>{session.remembered
-            ? "이 기기에서 로그인을 유지하고 있어요. 홈 화면에 오늘 할 일 위젯을 추가할 수 있어요."
-            : "이번 실행 동안 로그인되어 있어요. 위젯을 사용하려면 로그인 유지를 켜 주세요."}</small></span>
-          <button className="btn small" onClick={() =>
-            window.ReactNativeWebView?.postMessage(JSON.stringify({ type: "DOTODO_SIGN_OUT" }))}>
-            로그아웃
-          </button>
+          <span>로컬 데이터
+            <small>이 컴퓨터에 저장된 데이터를 사용하고 있어요.</small>
+          </span>
+          <button className="btn small" onClick={() => { void window.dotodoDesktop?.openLogin(); }}>서버 로그인</button>
         </div>
+      </div>}
+      {account && <div className="settings-card">
+        <h3>회원정보</h3>
+        <p>{account.kakao ? "카카오 계정으로 로그인했어요." : "아이디와 비밀번호로 로그인했어요."}</p>
+        <form onSubmit={async (event) => {
+          event.preventDefault();
+          setAccountBusy(true); setAccountError("");
+          try {
+            const updated = await authApi.update(account, {
+              username: profileUsername, displayName: profileName,
+              currentPassword: currentPassword || undefined,
+              newPassword: newPassword || undefined,
+            });
+            if (newPassword) {
+              onAccountChange(null);
+              return;
+            }
+            if (updated) onAccountChange(updated);
+            notify("회원정보를 수정했어요.");
+          } catch (reason) {
+            setAccountError(reason instanceof Error ? reason.message : "회원정보를 수정하지 못했어요.");
+          } finally { setAccountBusy(false); }
+        }}>
+          <div className="setting-row"><label>아이디
+            <input value={profileUsername} onChange={(event) => setProfileUsername(event.target.value)} required minLength={3} maxLength={32} />
+          </label></div>
+          <div className="setting-row"><label>표시 이름
+            <input value={profileName} onChange={(event) => setProfileName(event.target.value)} required maxLength={40} />
+          </label></div>
+          <div className="setting-row"><label>새 비밀번호
+            <input value={newPassword} onChange={(event) => setNewPassword(event.target.value)} type="password" minLength={8} placeholder="변경할 때만 입력" />
+          </label></div>
+          {newPassword && !account.kakao && <div className="setting-row"><label>현재 비밀번호
+            <input value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} type="password" required />
+          </label></div>}
+          {accountError && <p role="alert">{accountError}</p>}
+          <button className="btn primary" disabled={accountBusy}>회원정보 저장</button>
+        </form>
+        <button className="btn small" disabled={accountBusy} onClick={async () => {
+          setAccountBusy(true); setAccountError("");
+          try { await authApi.logout(account.csrfToken); onAccountChange(null); }
+          catch (reason) { setAccountError(reason instanceof Error ? reason.message : "로그아웃하지 못했어요."); }
+          finally { setAccountBusy(false); }
+        }}>로그아웃</button>
+        <details>
+          <summary>회원 탈퇴</summary>
+          <p>탈퇴하면 이 계정의 할 일과 기록이 영구 삭제됩니다. 복구할 수 없어요.</p>
+          <label>아이디 확인
+            <input value={withdrawConfirmation} onChange={(event) => setWithdrawConfirmation(event.target.value)} placeholder={account.username} />
+          </label>
+          {!account.kakao && <label>비밀번호 확인
+            <input value={withdrawPassword} onChange={(event) => setWithdrawPassword(event.target.value)} type="password" />
+          </label>}
+          <button className="btn small" type="button" disabled={accountBusy || withdrawConfirmation !== account.username || (!account.kakao && !withdrawPassword)}
+            onClick={async () => {
+              setAccountBusy(true); setAccountError("");
+              try { await authApi.withdraw(account, withdrawConfirmation, withdrawPassword); onAccountChange(null); }
+              catch (reason) { setAccountError(reason instanceof Error ? reason.message : "탈퇴하지 못했어요."); }
+              finally { setAccountBusy(false); }
+            }}>계정과 데이터 영구 삭제</button>
+        </details>
       </div>}
       <div className="settings-card">
         <h3>
@@ -309,8 +373,12 @@ export default function SettingsView({
             저장 방식
             <small>
               {dataMode === "demo"
-                ? "현재 브라우저에 저장됩니다. 기기 간 동기화는 API 모드를 사용하세요."
-                : "Spring Boot 서버의 H2 DB에 저장됩니다. 다른 창의 충돌을 감지합니다."}
+                ? window.location.protocol === "dotodo:"
+                  ? "이 컴퓨터의 dotodo 앱에 저장됩니다. 다른 기기와 동기화하려면 JSON 백업을 이용하세요."
+                  : "현재 브라우저에 저장됩니다. 기기 간 동기화는 API 모드를 사용하세요."
+                : desktop
+                  ? "모바일 앱과 같은 서버 작업공간에 저장됩니다. 다른 창의 충돌을 감지합니다."
+                  : "Spring Boot 서버의 H2 DB에 저장됩니다. 다른 창의 충돌을 감지합니다."}
             </small>
           </span>
           <span className="mode-pill">

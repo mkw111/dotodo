@@ -32,7 +32,7 @@ class WidgetConfiguration : Activity() {
     }
     layout.addView(TextView(this).apply { text = "오늘 할 일 위젯"; textSize = 24f; setTextColor(Color.rgb(37,51,77)) })
     layout.addView(TextView(this).apply {
-      text = if (session.has("password")) "표시할 카테고리를 선택하세요.\n매일 반복과 이월 설정은 앱과 같게 적용돼요."
+      text = if (session.has("token")) "표시할 카테고리를 선택하세요.\n매일 반복과 이월 설정은 앱과 같게 적용돼요."
         else "앱에서 먼저 로그인하면 할 일이 표시돼요."
       textSize = 15f; setPadding(0,32,0,32)
     })

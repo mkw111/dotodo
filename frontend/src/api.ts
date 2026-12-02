@@ -7,13 +7,19 @@ const base = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/$/, "");
 const key = "dotodo.workspace.v2";
 let revision: number | null = null;
 let loadedSnapshot: string | null = null;
+let csrfToken: string | null = null;
+export function setCsrfToken(value: string | null) { csrfToken = value; }
 export class ConflictError extends Error {}
 async function request(path: string, options?: RequestInit) {
   let response: Response;
   try {
     response = await fetch(`${base}${path}`, {
       ...options,
-      headers: { "Content-Type": "application/json", ...options?.headers },
+      headers: {
+        "Content-Type": "application/json",
+        ...(options?.method && options.method !== "GET" && csrfToken ? { "X-Dotodo-CSRF": csrfToken } : {}),
+        ...options?.headers,
+      },
     });
   } catch {
     throw new Error(

@@ -1,6 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { Buffer } from "buffer";
-import * as SecureStore from "expo-secure-store";
 import {
   ActivityIndicator,
   AppState,
@@ -9,9 +7,7 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Switch,
   Text,
-  TextInput,
   View,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
@@ -30,9 +26,6 @@ const WEB_URL = embedded ? "https://dotodo.invalid/" :
 const origin = new URL(WEB_URL).origin;
 const deployed = process.env.EXPO_PUBLIC_DOTODO_DEPLOYED === "1";
 const webSource = embedded ? { html: embeddedWeb, baseUrl: WEB_URL } : { uri: WEB_URL };
-type Credentials = { username: string; password: string };
-const credentialKey = "dotodo.credentials.v1";
-const secureOptions = { keychainService: origin, keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 function isAppUrl(url: string) {
   return url === origin || url.startsWith(`${origin}/`);
 }
@@ -42,28 +35,27 @@ export default function App() {
   const [appCanGoBack, setAppCanGoBack] = useState(false);
   const [dark, setDark] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [credentials, setCredentials] = useState<Credentials>();
-  const [restoring, setRestoring] = useState(deployed);
-  const [rememberLogin, setRememberLogin] = useState(true);
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [signingIn, setSigningIn] = useState(false);
-  const [signInError, setSignInError] = useState("");
+  const widgetToken = useRef<string | null>(null);
+  const pendingAuthTicket = useRef<string | null>(null);
+  const webReady = useRef(false);
   const latestReminders = useRef<ReturnType<typeof readReminders>>(null);
   const reminderQueue = useRef(Promise.resolve());
   const pendingTask = useRef<string | null>(null);
   const pendingWidget = useRef<{ action: string; taskId: string; category: string } | null>(null);
   const permissionAsked = useRef(false);
   useEffect(() => {
-    if (!deployed || restoring) return;
-    void updateWidgetSession(WEB_URL, rememberLogin ? credentials : undefined)
-      .catch(() => emit("dotodo:session-error", "위젯 로그인 연결에 실패했어요. 다시 로그인해 주세요."));
-  }, [credentials, restoring, rememberLogin]);
-  useEffect(() => {
     function receive(url: string | null) {
       if (!url) return;
       try {
         const link = new URL(url);
+        if (link.protocol === "dotodo:" && link.hostname === "auth") {
+          const ticket = link.searchParams.get("ticket");
+          if (ticket && /^[A-Za-z0-9_-]{20,100}$/.test(ticket)) {
+            pendingAuthTicket.current = ticket;
+            claimKakaoTicket();
+          }
+          return;
+        }
         if (link.protocol !== "dotodo:" || link.hostname !== "widget") return;
         const action = link.pathname.slice(1);
         if (!["today", "add", "task"].includes(action)) return;
@@ -75,78 +67,32 @@ export default function App() {
     const subscription = Linking.addEventListener("url", ({ url }) => receive(url));
     return () => subscription.remove();
   }, []);
-  useEffect(() => {
-    if (!deployed) return;
-    let active = true;
-    void (async () => {
-      try {
-        const saved = await SecureStore.getItemAsync(credentialKey, secureOptions);
-        if (!active || !saved) return;
-        const account = JSON.parse(saved) as Credentials;
-        if (typeof account.username === "string" && typeof account.password === "string" &&
-            account.username && account.password) {
-          setUsername(account.username);
-          setCredentials(account);
-        } else {
-          await SecureStore.deleteItemAsync(credentialKey, secureOptions);
-        }
-      } catch {
-        if (active) setSignInError("저장된 로그인을 불러오지 못했어요. 다시 로그인해 주세요.");
-      } finally {
-        if (active) setRestoring(false);
-      }
-    })();
-    return () => { active = false; };
-  }, []);
-  async function signOut() {
-    try {
-      await updateWidgetSession(WEB_URL);
-      await SecureStore.deleteItemAsync(credentialKey, secureOptions);
-    } catch {
-      emit("dotodo:session-error", "기기의 로그인 정보를 지우지 못했어요. 다시 시도해 주세요.");
-      return;
-    }
-    latestReminders.current = null;
-    pendingTask.current = null;
-    reminderQueue.current = reminderQueue.current.then(() => syncReminders([], false)).catch(() => {});
-    setCredentials(undefined);
-    setPassword("");
-    setCanGoBack(false);
-    setAppCanGoBack(false);
-    setFailed(false);
-  }
-  async function signIn() {
-    if (!username || !password || signingIn) return;
-    setSigningIn(true);
-    setSignInError("");
-    const account = { username, password };
-    try {
-      const token = Buffer.from(`${account.username}:${account.password}`, "utf8").toString("base64");
-      const response = await fetch(WEB_URL, { headers: { Authorization: `Basic ${token}` } });
-      if (response.ok) {
-        if (rememberLogin) {
-          await SecureStore.setItemAsync(credentialKey, JSON.stringify(account), secureOptions);
-        } else {
-          await SecureStore.deleteItemAsync(credentialKey, secureOptions);
-        }
-        setCredentials(account);
-        setPassword("");
-        setFailed(false);
-      } else {
-        setSignInError(response.status === 401
-          ? "아이디와 비밀번호를 확인해 주세요."
-          : "서버에 접속하지 못했어요. 다시 시도해 주세요.");
-      }
-    } catch {
-      setSignInError("연결 또는 로그인 저장에 실패했어요. 다시 시도해 주세요.");
-    } finally {
-      setSigningIn(false);
-    }
-  }
   function emit(name: string, detail: unknown) {
     web.current?.injectJavaScript(
       `window.dispatchEvent(new CustomEvent(${JSON.stringify(name)}, {detail: ${JSON.stringify(detail)}})); true;`
     );
+  }
+  function claimKakaoTicket() {
+    const ticket = pendingAuthTicket.current;
+    if (!ticket || !web.current || !webReady.current) return;
+    pendingAuthTicket.current = null;
+    const endpoint = new URL("api/auth/kakao/mobile-exchange", WEB_URL).toString();
+    web.current.injectJavaScript(`(async () => {
+      try {
+        const response = await fetch(${JSON.stringify(endpoint)}, {
+          method: "POST", credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ticket: ${JSON.stringify(ticket)} })
+        });
+        if (!response.ok) throw new Error();
+        window.location.replace(${JSON.stringify(WEB_URL)});
+      } catch { window.alert("카카오 로그인을 완료하지 못했어요. 다시 시도해 주세요."); }
+    })(); true;`);
+  }
+  function revokeWidgetToken(token: string) {
+    void fetch(new URL("api/auth/logout", WEB_URL).toString(), {
+      method: "POST", headers: { Authorization: `Bearer ${token}` },
+    }).catch(() => {});
   }
   function reconcile(requestPermission = false) {
     reminderQueue.current = reminderQueue.current.then(async () => {
@@ -202,46 +148,7 @@ export default function App() {
         edges={["top", "bottom"]}
       >
         <StatusBar style={dark ? "light" : "dark"} />
-        {restoring ? (
-          <View style={styles.center}><ActivityIndicator color="#4776e6" /><Text>로그인을 불러오는 중…</Text></View>
-        ) : deployed && !credentials ? (
-          <View style={styles.center}>
-            <Text style={styles.brand}>dotodo.</Text>
-            <Text style={styles.title}>서버 로그인</Text>
-            <TextInput
-              accessibilityLabel="아이디"
-              placeholder="아이디"
-              value={username}
-              onChangeText={setUsername}
-              autoCapitalize="none"
-              autoCorrect={false}
-              style={styles.input}
-            />
-            <TextInput
-              accessibilityLabel="비밀번호"
-              placeholder="비밀번호"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              onSubmitEditing={() => void signIn()}
-              style={styles.input}
-            />
-            <View style={styles.remember}>
-              <Text style={styles.title}>로그인 유지</Text>
-              <Switch accessibilityLabel="로그인 유지" value={rememberLogin}
-                onValueChange={setRememberLogin} disabled={signingIn} />
-            </View>
-            {signInError ? <Text accessibilityLiveRegion="polite" style={styles.description}>{signInError}</Text> : null}
-            <Pressable
-              accessibilityRole="button"
-              disabled={signingIn || !username || !password}
-              style={[styles.retry, (signingIn || !username || !password) && styles.disabled]}
-              onPress={() => void signIn()}
-            >
-              <Text style={styles.retryText}>{signingIn ? "로그인 중…" : "로그인"}</Text>
-            </Pressable>
-          </View>
-        ) : failed ? (
+        {failed ? (
           <View style={styles.center}>
             <Text style={styles.brand}>dotodo.</Text>
             <Text style={styles.title}>화면을 불러오지 못했어요</Text>
@@ -260,13 +167,15 @@ export default function App() {
           <WebView
             ref={web}
             source={webSource}
-            basicAuthCredential={credentials}
             style={styles.web}
             originWhitelist={[origin]}
+            sharedCookiesEnabled
             onShouldStartLoadWithRequest={(request) =>
               request.url === "about:blank" || isAppUrl(request.url)
             }
             onNavigationStateChange={(state) => setCanGoBack(state.canGoBack)}
+            onLoadStart={() => { webReady.current = false; }}
+            onLoadEnd={() => { webReady.current = true; claimKakaoTicket(); }}
             onMessage={(event) => {
               try {
                 if (!isAppUrl(event.nativeEvent.url)) return;
@@ -300,13 +209,23 @@ export default function App() {
                     await testReminder();
                     emit("dotodo:reminder-test", "5초 뒤 테스트 알림이 도착해요.");
                   }).catch(() => emit("dotodo:reminder-test", "알림 예약에 실패했어요. 기기 알림 설정을 확인해 주세요."));
-                } else if (message.type === "DOTODO_SIGN_OUT" && deployed) {
-                  void signOut();
-                } else if (message.type === "DOTODO_SESSION_STATUS" && deployed) {
-                  emit("dotodo:session-status", { username: credentials?.username, remembered: rememberLogin });
-                } else if (message.type === "DOTODO_WIDGET_SYNC" && deployed && credentials && rememberLogin) {
+                } else if (message.type === "DOTODO_WIDGET_SESSION" && deployed &&
+                    typeof message.username === "string" && typeof message.token === "string") {
+                  if (widgetToken.current && widgetToken.current !== message.token)
+                    revokeWidgetToken(widgetToken.current);
+                  widgetToken.current = message.token;
+                  void updateWidgetSession(WEB_URL, { username: message.username, token: message.token })
+                    .catch(() => emit("dotodo:session-error", "위젯 로그인 연결에 실패했어요."));
+                } else if (message.type === "DOTODO_WIDGET_CLEAR" && deployed) {
+                  if (widgetToken.current) revokeWidgetToken(widgetToken.current);
+                  widgetToken.current = null;
+                  void updateWidgetSession(WEB_URL);
+                  latestReminders.current = null;
+                } else if (message.type === "DOTODO_WIDGET_SYNC" && deployed && widgetToken.current) {
                   void updateWidgetSnapshot(message.workspace)
                     .catch(() => emit("dotodo:session-error", "위젯 갱신에 실패했어요. 앱을 다시 열어 주세요."));
+                } else if (message.type === "DOTODO_KAKAO_LOGIN" && deployed) {
+                  void Linking.openURL(new URL("api/auth/kakao/start?mobile=true", WEB_URL).toString());
                 } else if (message.type === "DOTODO_WIDGET_READY") {
                   if (pendingWidget.current) emit("dotodo:widget-open", pendingWidget.current);
                 } else if (message.type === "DOTODO_WIDGET_OPENED") {
@@ -321,9 +240,7 @@ export default function App() {
             onError={() => setFailed(true)}
             onHttpError={(event) => {
               const { statusCode, url } = event.nativeEvent;
-              if (deployed && statusCode === 401 && url === WEB_URL) {
-                void signOut().then(() => setSignInError("다시 로그인해 주세요."));
-              } else if (statusCode >= 400 && (!deployed || url === WEB_URL)) {
+              if (statusCode >= 400 && (!deployed || url === WEB_URL)) {
                 setFailed(true);
               }
             }}

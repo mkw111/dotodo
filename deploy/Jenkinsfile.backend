@@ -4,6 +4,7 @@ pipeline {
     triggers { pollSCM('H/5 * * * *') }
     parameters {
         string(name: 'RELEASE_SHA', defaultValue: '', description: 'Exact Git commit to build. Blank uses the configured branch.')
+        string(name: 'LEGACY_OWNER', defaultValue: '', description: 'One-time migration target. Set to dotodo only after that account exists.')
     }
     stages {
         stage('Build and test') {
@@ -13,7 +14,7 @@ pipeline {
         }
         stage('Deploy backend') {
             steps {
-                sh 'sh deploy/deploy-local.sh backend'
+                sh 'DOTODO_MIGRATION_LEGACY_OWNER="$LEGACY_OWNER" sh deploy/deploy-local.sh backend'
             }
         }
     }

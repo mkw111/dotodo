@@ -15,6 +15,8 @@ import CalendarView from "./CalendarView";
 import FocusView from "./FocusView";
 import HabitsView from "./HabitsView";
 import SettingsView from "./SettingsView";
+import AccountGate from "./AccountGate";
+import { authApi, type Account } from "./auth";
 import QuickComposer, { QuickAddSheet } from "./QuickComposer";
 import RankView, { RankMiniCard } from "./RankView";
 import useWorkspace from "./useWorkspace";
@@ -70,6 +72,26 @@ const specialTitles: Record<string, string> = {
   trash: "휴지통",
 };
 export default function App() {
+  const [account, setAccount] = useState<Account | null>(null);
+  useEffect(() => {
+    if (!window.ReactNativeWebView || dataMode !== "api") return;
+    if (!account || !account.remembered) {
+      window.ReactNativeWebView.postMessage(JSON.stringify({ type: "DOTODO_WIDGET_CLEAR" }));
+      return;
+    }
+    void authApi.widgetToken(account).then((session) => {
+      window.ReactNativeWebView?.postMessage(JSON.stringify({ type: "DOTODO_WIDGET_SESSION", ...session }));
+    }).catch(() => {});
+  }, [account]);
+  if (dataMode === "api" && !account)
+    return <AccountGate onAuthenticated={setAccount} />;
+  return <WorkspaceApp key={account?.username || "local"} account={account} onAccountChange={setAccount} />;
+}
+
+function WorkspaceApp({ account, onAccountChange }: {
+  account: Account | null;
+  onAccountChange: (account: Account | null) => void;
+}) {
   const { state, error, notice, busy, commit, load, setNotice, setError } =
     useWorkspace();
   const [view, setView] = useState<View>("today");
@@ -81,7 +103,7 @@ export default function App() {
 
   const [matrixPriority, setMatrixPriority] = useState<Priority | "all">("all");
   const [matrixScope, setMatrixScope] = useState<"today" | "all">("today");
-  const [sort, setSort] = useState("order");
+  const [sort, setSort] = useState("priority");
   const [group, setGroup] = useState("date");
   const [homeCategory, setHomeCategory] = useState("all");
   const [layout, setLayout] = useState<"list" | "board">("list");
@@ -971,7 +993,9 @@ export default function App() {
               {busy
                 ? "저장하고 있어요"
                 : dataMode === "demo"
-                ? "이 브라우저에 저장됨"
+                ? window.location.protocol === "dotodo:"
+                  ? "이 컴퓨터에 저장됨"
+                  : "이 브라우저에 저장됨"
                 : "서버에 저장됨"}
               <span>v0.3</span>
             </div>
@@ -1431,6 +1455,8 @@ export default function App() {
                   commit={commit}
                   busy={busy}
                   notify={setNotice}
+                  account={account}
+                  onAccountChange={onAccountChange}
                 />
               ) : view === "rank" ? (
                 <RankView state={state} onNavigate={navigate} />
